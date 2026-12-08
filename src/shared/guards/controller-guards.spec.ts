@@ -82,17 +82,32 @@ describe('Domain controller guards', () => {
   );
 
   describe('NotificationController', () => {
-    it('requires a JWT', () => {
+    it('requires a JWT and role check at class level', () => {
       expect(
         Reflect.getMetadata(GUARDS_METADATA, NotificationController),
-      ).toEqual([JwtAuthGuard]);
+      ).toEqual([JwtAuthGuard, RolesGuard]);
     });
 
-    it('exposes no write endpoints', () => {
+    it('restricts the manual due-date trigger to SUPERUSER', () => {
       const writes = routeHandlers(NotificationController).filter((h) =>
         WRITE_METHODS.includes(h.method),
       );
-      expect(writes).toEqual([]);
+      expect(writes).toEqual([
+        {
+          name: 'runDueCheck',
+          method: RequestMethod.POST,
+          roles: [UserRole.SUPERUSER],
+        },
+      ]);
+    });
+
+    it('leaves read handlers open to any authenticated user', () => {
+      const reads = routeHandlers(NotificationController).filter(
+        (h) => h.method === RequestMethod.GET,
+      );
+      for (const handler of reads) {
+        expect(handler.roles).toBeUndefined();
+      }
     });
   });
 });
