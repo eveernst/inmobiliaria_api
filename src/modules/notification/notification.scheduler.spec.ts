@@ -51,6 +51,28 @@ describe('NotificationScheduler', () => {
     });
   });
 
+  it('names the property (address and locality) in the message', async () => {
+    const rented = {
+      id: 22,
+      contratEndDate: new Date('2026-10-05T00:00:00.000Z'),
+      property: {
+        id: 11,
+        address: 'Av. Siempreviva 742',
+        locality: 'Springfield',
+      },
+    } as Rented;
+    rentedRepository.find.mockResolvedValue([rented]);
+
+    await scheduler.createDueDateNotifications();
+
+    expect(notificationService.createDueDateNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Vence el contrato de alquiler en 7 días (Av. Siempreviva 742, Springfield)',
+      }),
+    );
+  });
+
   describe('catch-up window (issue #25)', () => {
     const rentedEndingOn = (id: number, isoDate: string) =>
       ({

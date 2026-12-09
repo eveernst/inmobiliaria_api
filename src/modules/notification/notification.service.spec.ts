@@ -121,10 +121,13 @@ describe('NotificationService', () => {
     },
   );
 
-  it('does not duplicate a due-date notification', async () => {
+  it('does not duplicate a due-date notification when the text is unchanged', async () => {
     const property = { id: 11, user: { id: 7 } } as Property;
     const dueDate = new Date('2026-10-01T00:00:00.000Z');
-    notificationRepository.findOne.mockResolvedValue({ id: 1 } as Notification);
+    notificationRepository.findOne.mockResolvedValue({
+      id: 1,
+      message: 'Vence el contrato en 7 días',
+    } as Notification);
 
     await expect(
       service.createDueDateNotification({
@@ -137,6 +140,33 @@ describe('NotificationService', () => {
     ).resolves.toEqual([]);
 
     expect(notificationRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the stored text when the due-date message changed', async () => {
+    const property = { id: 11, user: { id: 7 } } as Property;
+    const dueDate = new Date('2026-10-01T00:00:00.000Z');
+    const updatedMessage =
+      'Vence el contrato de alquiler mañana (Av. Siempreviva 742, Springfield)';
+    notificationRepository.findOne.mockResolvedValue({
+      id: 1,
+      message: 'Vence el contrato de alquiler en 7 días',
+    } as Notification);
+    notificationRepository.save.mockImplementation(
+      async (notice) => notice as Notification,
+    );
+
+    const result = await service.createDueDateNotification({
+      sourceType: 'rented-contract',
+      sourceId: 22,
+      dueDate,
+      property,
+      message: updatedMessage,
+    });
+
+    expect(notificationRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 1, message: updatedMessage }),
+    );
+    expect(result).toHaveLength(1);
   });
 
   it('ignores a concurrent duplicate rejected by the unique index', async () => {

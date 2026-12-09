@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { NotificationController } from './notification.controller';
 import { NotificationService } from './notification.service';
+import { NotificationScheduler } from './notification.scheduler';
 import { Notification } from './entities/notification.entity';
 
 describe('NotificationController', () => {
@@ -23,12 +24,15 @@ describe('NotificationController', () => {
   const request = { user: { id: 1 } } as any;
 
   let service: { findAll: jest.Mock; findOne: jest.Mock };
+  let scheduler: { createDueDateNotifications: jest.Mock };
   let controller: NotificationController;
 
   beforeEach(() => {
     service = { findAll: jest.fn(), findOne: jest.fn() };
+    scheduler = { createDueDateNotifications: jest.fn() };
     controller = new NotificationController(
       service as unknown as NotificationService,
+      scheduler as unknown as NotificationScheduler,
     );
   });
 
@@ -70,5 +74,16 @@ describe('NotificationController', () => {
     await expect(controller.findOne(7, request)).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('runDueCheck re-runs the scheduled due-date scan', async () => {
+    scheduler.createDueDateNotifications.mockResolvedValue(undefined);
+
+    const response = await controller.runDueCheck();
+
+    expect(scheduler.createDueDateNotifications).toHaveBeenCalledTimes(1);
+    expect(response).toEqual({
+      message: 'Due-date notification scan executed.',
+    });
   });
 });
