@@ -24,7 +24,7 @@ import { UserRole } from 'src/shared/enums/user-role.enum';
 // create/update/delete endpoints here. The only write endpoint is the
 // SUPERUSER-only manual trigger below, which re-runs the same scheduled
 // due-date scan on demand (e.g. when the host's cron has not fired).
-type AuthenticatedRequest = Request & { user: { id: number } };
+type AuthenticatedRequest = Request & { user: { id: number; role: number } };
 
 @Controller('notification')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -51,6 +51,7 @@ export class NotificationController {
   ): Promise<ReadNotificationDto[]> {
     const notifications = await this.notificationService.findAll(
       request.user.id,
+      request.user.role,
     );
     return plainToInstance(ReadNotificationDto, notifications, {
       excludeExtraneousValues: true,

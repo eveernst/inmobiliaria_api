@@ -21,7 +21,7 @@ describe('NotificationController', () => {
     date: new Date('2026-10-05T00:00:00Z'),
   };
 
-  const request = { user: { id: 1 } } as any;
+  const request = { user: { id: 1, role: 1 } } as any;
 
   let service: { findAll: jest.Mock; findOne: jest.Mock };
   let scheduler: { createDueDateNotifications: jest.Mock };
@@ -52,12 +52,12 @@ describe('NotificationController', () => {
     expect(response.map((n) => ({ ...n }))).toEqual([expected]);
   });
 
-  it('findAll only asks for the caller notifications', async () => {
+  it('findAll asks the service for the caller id and role', async () => {
     service.findAll.mockResolvedValue([]);
 
     await controller.findAll(request);
 
-    expect(service.findAll).toHaveBeenCalledWith(1);
+    expect(service.findAll).toHaveBeenCalledWith(1, 1);
   });
 
   it('findOne looks the notification up scoped to the caller', async () => {
