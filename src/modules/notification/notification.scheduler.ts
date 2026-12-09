@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Insurance } from '../insurance-record/entities/insurance.entity';
@@ -33,8 +33,15 @@ export class NotificationScheduler {
   // Notifies every due date from today up to NOTICE_WINDOW_DAYS ahead, not
   // only the exact 7th day, so a run missed while the app was down is caught
   // up the next day. Running daily over the same window is safe: the service
-  // skips due dates already notified, and the unique index backs it up.
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  // reuses the notice already stored for a due date (and the unique index
+  // backs it up), refreshing only its text.
+  //
+  // Scheduled at 10:00 America/Argentina/Buenos_Aires. This is an in-process
+  // timer, so on hosts that spin the service down while idle (e.g. Render
+  // free tier) it only fires if the service is awake at that moment. The
+  // SUPERUSER-only POST /notification/run-due-check re-runs this same scan on
+  // demand as the reliable fallback.
+  @Cron('0 10 * * *', { timeZone: 'America/Argentina/Buenos_Aires' })
   async createDueDateNotifications(): Promise<void> {
     const today = this.startOfUtcDay(new Date());
 
@@ -105,8 +112,20 @@ export class NotificationScheduler {
       sourceId: due.sourceId,
       dueDate: due.dueDate,
       property: due.property,
-      message: `Vence ${due.subject} ${this.whenLabel(daysLeft)}`,
+      message: `Vence ${due.subject} ${this.whenLabel(daysLeft)}${this.propertyLabel(
+        due.property,
+      )}`,
     });
+  }
+
+  // Appends the property's address and locality so the reader can tell which
+  // property the notice is about. Empty when neither is available, which
+  // leaves the base message unchanged.
+  private propertyLabel(property: Property): string {
+    const location = [property?.address, property?.locality]
+      .filter(Boolean)
+      .join(', ');
+    return location ? ` (${location})` : '';
   }
 
   // The message is stored once per due date (deduplication), so it states

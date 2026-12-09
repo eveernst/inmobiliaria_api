@@ -99,6 +99,13 @@ export class NotificationService {
       });
 
       if (existing) {
+        // Keep one notice per due date, but refresh its text when the scan now
+        // words it differently (fewer days left, or the property label added),
+        // so an older message gets corrected instead of being stuck forever.
+        if (existing.message !== data.message) {
+          existing.message = data.message;
+          notifications.push(await this.notificationRepository.save(existing));
+        }
         continue;
       }
 
