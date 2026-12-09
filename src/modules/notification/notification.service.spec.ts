@@ -39,6 +39,21 @@ describe('NotificationService', () => {
       });
     });
 
+    // VIEWER (2) and SUPERUSER (3) oversee every property, so they also get
+    // every due-date notice, on top of their own rows.
+    it.each([2, 3])(
+      'findAll(role %p) also returns every due-date notice',
+      async (role) => {
+        notificationRepository.find.mockResolvedValue([]);
+
+        await service.findAll(5, role);
+
+        expect(notificationRepository.find).toHaveBeenCalledWith({
+          where: [{ user: { id: 5 } }, { type: 'due-date' }],
+        });
+      },
+    );
+
     it('findOne filters by id and owner', async () => {
       notificationRepository.findOne.mockResolvedValue(null);
 

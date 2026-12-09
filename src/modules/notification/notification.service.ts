@@ -33,9 +33,18 @@ export class NotificationService {
 
   // TypeORM 0.3 drops null/undefined `where` conditions, so a missing user id
   // would match every user's rows (#65). These guards fail closed.
-  async findAll(userId: number): Promise<Notification[]> {
+  //
+  // VIEWER and SUPERUSER are supervisory roles: they oversee every property,
+  // so they see every due-date notice (not only the ones addressed to them),
+  // plus their own notices. Everyone else stays scoped to their own rows.
+  async findAll(userId: number, role?: number): Promise<Notification[]> {
     if (userId == null) {
       return [];
+    }
+    if (role === UserRole.VIEWER || role === UserRole.SUPERUSER) {
+      return this.notificationRepository.find({
+        where: [{ user: { id: userId } }, { type: 'due-date' }],
+      });
     }
     return this.notificationRepository.find({
       where: { user: { id: userId } },
